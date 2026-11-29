@@ -3,53 +3,97 @@
 'require form';
 'require uci';
 'require rpc';
+'require ui';
 
 var callServiceList = rpc.declare({
-    object: 'service',
-    method: 'list',
-    params: ['name'],
-    expect: { '': {} }
+	object: 'service',
+	method: 'list',
+	params: [ 'name' ],
+	expect: { '': {} }
 });
 
+function getRunningState(service) {
+	if (!service)
+		return _('Unknown');
+
+	if (service.running === true)
+		return _('Running');
+
+	if (service.running === false)
+		return _('Stopped');
+
+	var instances = service.instances;
+	if (instances && typeof(instances) === 'object') {
+		var names = Object.keys(instances);
+
+		for (var i = 0; i < names.length; i++) {
+			if (instances[names[i]] && instances[names[i]].running === true)
+				return _('Running');
+		}
+
+		if (names.length > 0)
+			return _('Stopped');
+	}
+
+	return _('Unknown');
+}
+
 return view.extend({
-    load: function() {
-        return Promise.all([
-            uci.load('homebox'),
-            callServiceList('homebox')
-        ]);
-    },
+	load: function() {
+		return Promise.all([
+			uci.load('homebox'),
+			callServiceList('homebox').catch(function() {
+				return {};
+			})
+		]);
+	},
 
-    render: function(data) {
-        var m, s, o;
-        var service = data[1]['homebox'];
+	render: function(data) {
+		var m, s, o;
+		var services = data[1] || {};
+		var service = services.homebox || null;
 
-        m = new form.Map('homebox', _('HomeBox'), _('Home network speed test tool'));
+		m = new form.Map('homebox', _('Homebox'), _('Manage the Homebox speed test service.'));
+		m.description = _('Save the settings before opening the Homebox web interface. The service listens on the configured TCP port.');
 
-        s = m.section(form.TypedSection, 'homebox', _('Settings'));
-        s.anonymous = true;
+		s = m.section(form.NamedSection, 'main', 'homebox', _('Service settings'));
+		s.addremove = false;
 
-        o = s.option(form.Flag, 'enabled', _('Enable'));
-        o.rmempty = false;
+		o = s.option(form.DummyValue, '_status', _('Service status'));
+		o.cfgvalue = function() {
+			if (uci.get('homebox', 'main', 'enabled') !== '1')
+				return _('Disabled');
 
-        o = s.option(form.Value, 'port', _('Port'));
-        o.datatype = 'port';
-        o.default = '3300';
+			return getRunningState(service);
+		};
 
-		// 跳转按钮 (直接放在此 Section)
-        o = s.option(form.Button, '_open', _('进入测速'));
-        o.inputtitle = _('打开 Web UI');
-        o.inputstyle = 'apply';
-        o.onclick = function() {
-            // 实时获取当前输入的端口，如果没有则取默认 3300
-            var port = uci.get('homebox', 'main', 'port') || '3300';
-            var host = window.location.hostname;
-            var protocol = window.location.protocol;
-            // 兼容 IPv6 格式
-            var displayHost = (host.indexOf(':') !== -1) ? '[' + host + ']' : host;
-            var url = protocol + '//' + displayHost + ':' + port;
-            window.open(url, '_blank');
-        };
+		o = s.option(form.Flag, 'enabled', _('Enable service'));
+		o.rmempty = false;
+		o.default = '0';
 
-        return m.render();
-    }
+		o = s.option(form.Value, 'port', _('Listen port'));
+		o.datatype = 'port';
+		o.default = '3300';
+		o.rmempty = false;
+		o.description = _('TCP port used by Homebox. Valid range: 1–65535.');
+
+		o = s.option(form.Button, '_open', _('Web interface'));
+		o.inputtitle = _('Open Homebox');
+		o.inputstyle = 'apply';
+		o.description = _('Open the web interface using the saved port. Apply the configuration first after changing the port.');
+		o.onclick = function() {
+			var port = uci.get('homebox', 'main', 'port') || '3300';
+			var host = window.location.hostname;
+			var displayHost = host.charAt(0) === '[' ? host : (host.indexOf(':') !== -1 ? '[' + host + ']' : host);
+
+			if (!/^[0-9]+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+				ui.addNotification(null, E('p', _('Please save a valid port (1–65535) first.')));
+				return;
+			}
+
+			window.open('http://' + displayHost + ':' + port + '/', '_blank', 'noopener,noreferrer');
+		};
+
+		return m.render();
+	}
 });
