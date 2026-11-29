@@ -1,0 +1,54 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\\n"
+"Content-Transfer-Encoding: 8bit\\n"
+"Language: zh_Hans\\n"
+"Plural-Forms: nplurals=1; plural=0;\\n"
+
+msgid "Homebox"
+msgstr "Homebox测速"
+
+msgid "Manage the Homebox speed test service."
+msgstr "管理 Homebox 网络测速服务。"
+
+msgid "Save the settings before opening the Homebox web interface. The service listens on the configured TCP port."
+msgstr "打开 Homebox 网页前请先保存设置。服务将在配置的 TCP 端口上监听。"
+
+msgid "Service settings"
+msgstr "服务设置"
+
+msgid "Service status"
+msgstr "服务状态"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "Disabled"
+msgstr "已禁用"
+
+msgid "Enable service"
+msgstr "启用服务"
+
+msgid "Listen port"
+msgstr "监听端口"
+
+msgid "TCP port used by Homebox. Valid range: 1–65535."
+msgstr "Homebox 使用的 TCP 端口，有效范围：1–65535。"
+
+msgid "Web interface"
+msgstr "网页管理界面"
+
+msgid "Open Homebox"
+msgstr "打开 Homebox"
+
+msgid "Open the web interface using the saved port. Apply the configuration first after changing the port."
+msgstr "使用已保存的端口打开网页界面。修改端口后，请先保存并应用配置。"
+
+msgid "Please save a valid port (1–65535) first."
+msgstr "请先保存有效端口（1–65535）。"
