@@ -5,15 +5,28 @@
 'require rpc';
 'require ui';
 
-// Keep this in sync with homebox/Makefile PKG_VERSION.
-var HOMEBOX_VERSION = '0.2.0';
-
 var callServiceList = rpc.declare({
 	object: 'service',
 	method: 'list',
 	params: [ 'name' ],
 	expect: { '': {} }
 });
+
+var callHomeboxVersion = rpc.declare({
+	object: 'file',
+	method: 'exec',
+	params: [ 'command', 'params', 'env' ]
+});
+
+function getHomeboxVersion(result) {
+	if (!result || result.code !== 0 || typeof(result.stdout) !== 'string')
+		return '未知';
+
+	var output = result.stdout.trim();
+	var match = output.match(/(?:^|\\s)v?(\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?)(?:\\s|$)/);
+
+	return match ? match[1] : '未知';
+}
 
 function getRunningState(service) {
 	if (!service)
@@ -47,6 +60,9 @@ return view.extend({
 			uci.load('homebox'),
 			callServiceList('homebox').catch(function() {
 				return {};
+			}),
+			callHomeboxVersion('/usr/bin/homebox', [ '--version' ], {}).catch(function() {
+				return null;
 			})
 		]);
 	},
@@ -55,6 +71,7 @@ return view.extend({
 		var m, s, o;
 		var services = data[1] || {};
 		var service = services.homebox || null;
+		var version = getHomeboxVersion(data[2]);
 
 		m = new form.Map('homebox', 'Homebox 网络测速', '管理 Homebox 局域网测速服务。修改配置后请点击页面底部的“保存并应用”。');
 		m.description = 'Homebox 服务监听在下方配置的 TCP 端口。';
@@ -64,7 +81,7 @@ return view.extend({
 
 		o = s.option(form.DummyValue, '_version', 'Homebox 版本');
 		o.cfgvalue = function() {
-			return HOMEBOX_VERSION;
+			return version;
 		};
 
 		o = s.option(form.DummyValue, '_status', '服务状态');
