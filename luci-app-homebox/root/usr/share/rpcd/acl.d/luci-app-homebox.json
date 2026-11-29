@@ -5,7 +5,10 @@
 			"uci": [ "homebox" ]
 		},
 		"write": {
-			"uci": [ "homebox" ]
+			"uci": [ "homebox" ],
+			"file": {
+				"/usr/bin/homebox": [ "exec" ]
+			}
 		}
 	}
 }
