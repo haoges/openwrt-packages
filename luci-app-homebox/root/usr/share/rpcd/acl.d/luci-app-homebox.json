@@ -1,8 +1,7 @@
 {
 	"luci-app-homebox": {
-		"description": "Grant access to Homebox control panel",
+		"description": "Manage Homebox service settings",
 		"read": {
-			"cgi-io": [ "download" ],
 			"uci": [ "homebox" ]
 		},
 		"write": {
