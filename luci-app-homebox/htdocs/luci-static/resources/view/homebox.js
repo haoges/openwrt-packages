@@ -5,6 +5,9 @@
 'require rpc';
 'require ui';
 
+// Keep this in sync with homebox/Makefile PKG_VERSION.
+var HOMEBOX_VERSION = '0.2.0';
+
 var callServiceList = rpc.declare({
 	object: 'service',
 	method: 'list',
@@ -14,13 +17,13 @@ var callServiceList = rpc.declare({
 
 function getRunningState(service) {
 	if (!service)
-		return _('Unknown');
+		return '未知';
 
 	if (service.running === true)
-		return _('Running');
+		return '运行中';
 
 	if (service.running === false)
-		return _('Stopped');
+		return '已停止';
 
 	var instances = service.instances;
 	if (instances && typeof(instances) === 'object') {
@@ -28,14 +31,14 @@ function getRunningState(service) {
 
 		for (var i = 0; i < names.length; i++) {
 			if (instances[names[i]] && instances[names[i]].running === true)
-				return _('Running');
+				return '运行中';
 		}
 
 		if (names.length > 0)
-			return _('Stopped');
+			return '已停止';
 	}
 
-	return _('Unknown');
+	return '未知';
 }
 
 return view.extend({
@@ -53,41 +56,47 @@ return view.extend({
 		var services = data[1] || {};
 		var service = services.homebox || null;
 
-		m = new form.Map('homebox', _('Homebox'), _('Manage the Homebox speed test service.'));
-		m.description = _('Save the settings before opening the Homebox web interface. The service listens on the configured TCP port.');
+		m = new form.Map('homebox', 'Homebox 网络测速', '管理 Homebox 局域网测速服务。修改配置后请点击页面底部的“保存并应用”。');
+		m.description = 'Homebox 服务监听在下方配置的 TCP 端口。';
 
-		s = m.section(form.NamedSection, 'main', 'homebox', _('Service settings'));
+		s = m.section(form.NamedSection, 'main', 'homebox', '服务设置');
 		s.addremove = false;
 
-		o = s.option(form.DummyValue, '_status', _('Service status'));
+		o = s.option(form.DummyValue, '_version', 'Homebox 版本');
+		o.rawhtml = true;
+		o.cfgvalue = function() {
+			return HOMEBOX_VERSION;
+		};
+
+		o = s.option(form.DummyValue, '_status', '服务状态');
 		o.cfgvalue = function() {
 			if (uci.get('homebox', 'main', 'enabled') !== '1')
-				return _('Disabled');
+				return '未启用';
 
 			return getRunningState(service);
 		};
 
-		o = s.option(form.Flag, 'enabled', _('Enable service'));
+		o = s.option(form.Flag, 'enabled', '启用服务');
 		o.rmempty = false;
 		o.default = '0';
 
-		o = s.option(form.Value, 'port', _('Listen port'));
+		o = s.option(form.Value, 'port', '监听端口');
 		o.datatype = 'port';
 		o.default = '3300';
 		o.rmempty = false;
-		o.description = _('TCP port used by Homebox. Valid range: 1–65535.');
+		o.description = 'Homebox 网页服务使用的 TCP 端口，有效范围：1–65535。';
 
-		o = s.option(form.Button, '_open', _('Web interface'));
-		o.inputtitle = _('Open Homebox');
+		o = s.option(form.Button, '_open', '网页管理界面');
+		o.inputtitle = '打开 Homebox';
 		o.inputstyle = 'apply';
-		o.description = _('Open the web interface using the saved port. Apply the configuration first after changing the port.');
+		o.description = '使用路由器当前访问地址和已保存的端口打开 Homebox。修改端口后请先保存并应用配置。';
 		o.onclick = function() {
 			var port = uci.get('homebox', 'main', 'port') || '3300';
 			var host = window.location.hostname;
 			var displayHost = host.charAt(0) === '[' ? host : (host.indexOf(':') !== -1 ? '[' + host + ']' : host);
 
 			if (!/^[0-9]+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
-				ui.addNotification(null, E('p', _('Please save a valid port (1–65535) first.')));
+				ui.addNotification(null, E('p', '请先保存有效端口（1–65535）。'));
 				return;
 			}
 
