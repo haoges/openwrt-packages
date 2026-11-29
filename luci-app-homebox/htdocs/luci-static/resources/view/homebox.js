@@ -63,7 +63,6 @@ return view.extend({
 		s.addremove = false;
 
 		o = s.option(form.DummyValue, '_version', 'Homebox 版本');
-		o.rawhtml = true;
 		o.cfgvalue = function() {
 			return HOMEBOX_VERSION;
 		};
