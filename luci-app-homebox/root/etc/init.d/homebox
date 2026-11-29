@@ -2,27 +2,48 @@
 
 USE_PROCD=1
 START=99
+STOP=10
 
 CONF="homebox"
 PROG="/usr/bin/homebox"
+PROG_NAME="homebox"
 
 start_service() {
-	config_load "$CONF"
 	local enabled port
-	config_get_bool enabled "main" "enabled" 0
+
+	config_load "$CONF"
+	config_get_bool enabled "main" "enabled" "0"
 	config_get port "main" "port" "3300"
 
-	[ "$enabled" -eq 1 ] || return 1
+	# A disabled service is a normal state, not a startup failure.
+	[ "$enabled" = "1" ] || return 0
+
+	if [ ! -x "$PROG" ]; then
+		logger -t "$PROG_NAME" "Executable not found or not executable: $PROG"
+		return 1
+	fi
+
+	# Accept only a decimal TCP port in the valid range.
+	case "$port" in
+		''|*[!0-9]*)
+			logger -t "$PROG_NAME" "Invalid port: $port"
+			return 1
+			;;
+	esac
+
+	if [ "${#port}" -gt 5 ] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+		logger -t "$PROG_NAME" "Port must be between 1 and 65535: $port"
+		return 1
+	fi
 
 	procd_open_instance
-	# 执行命令: /usr/bin/homebox serve --port [端口]
 	procd_set_param command "$PROG" serve --port "$port"
 	procd_set_param stdout 1
 	procd_set_param stderr 1
-	procd_set_param respawn
+	procd_set_param respawn 3600 5 5
 	procd_close_instance
 }
 
 service_triggers() {
-	procd_add_reload_trigger "homebox"
+	procd_add_reload_trigger "$CONF"
 }
