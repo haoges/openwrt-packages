@@ -3,7 +3,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-homebox
 PKG_VERSION:=1.0.2
 PKG_RELEASE:=1
-PKG_MAINTAINER:=sirpdboy
+PKG_MAINTAINER:=haoges
 
 LUCI_TITLE:=LuCI support for Homebox Speed Test
 LUCI_DEPENDS:=+homebox
