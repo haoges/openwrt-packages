@@ -23,7 +23,7 @@ function getHomeboxVersion(result) {
 		return '未知';
 
 	var output = result.stdout.trim();
-	var match = output.match(/(?:^|\\s)v?(\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?)(?:\\s|$)/);
+	var match = output.match(/(?:^|\s)v?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)(?:\s|$)/);
 
 	return match ? match[1] : '未知';
 }
