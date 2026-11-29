@@ -61,7 +61,7 @@ return view.extend({
 			callServiceList('homebox').catch(function() {
 				return {};
 			}),
-			callHomeboxVersion('/usr/bin/homebox', [ '--version' ], {}).catch(function() {
+			callHomeboxVersion('/usr/bin/homebox', [ '--version' ]).catch(function() {
 				return null;
 			})
 		]);
