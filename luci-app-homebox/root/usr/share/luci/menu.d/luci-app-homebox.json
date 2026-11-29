@@ -1,6 +1,6 @@
 {
 	"admin/services/homebox": {
-		"title": "Homebox测速",
+		"title": "Homebox",
 		"action": {
 			"type": "view",
 			"path": "homebox"
