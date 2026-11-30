@@ -107,7 +107,7 @@ return {
 				if (server_id != 0 && (server_id < 1 || server_id > 2147483647 || server_id != int(server_id)))
 					return { ok: false, error: '服务器 ID 无效' };
 
-				if (typeof(accept_terms) != 'boolean')
+				if (typeof accept_terms != 'boolean')
 					return { ok: false, error: '许可协议确认值无效' };
 
 				if (is_running())
