@@ -169,7 +169,6 @@ return view.extend({
 			]),
 
 			E('section', { 'class': 'speedtest-panel' }, [
-				E('h3', {}, _('测速控制')),
 				E('div', { 'class': 'speedtest-toolbar' }, [
 					E('div', { 'class': 'speedtest-server-field' }, [
 						E('label', { 'for': 'speedtest-server', 'class': 'speedtest-server-label' }, _('测速服务器')),
@@ -264,7 +263,7 @@ return view.extend({
 		if (stop)
 			stop.disabled = !running;
 		if (label) {
-			label.textContent = running ? _('测速进行中…') : _('空闲');
+			label.textContent = running ? _('测速进行中…') : _('');
 			label.classList.toggle('is-running', running);
 			label.classList.toggle('is-idle', !running);
 		}
