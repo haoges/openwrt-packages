@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-speedtest
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=haoges
@@ -14,12 +14,12 @@ define Package/$(PKG_NAME)
   SECTION:=luci
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
-  TITLE:=LuCI Support for Ookla Speedtest
+  TITLE:=Ookla 网络测速 LuCI 界面
   DEPENDS:=+luci-base +rpcd-mod-ucode +speedtest
 endef
 
 define Package/$(PKG_NAME)/description
-  LuCI interface for Ookla Speedtest CLI with automatic or custom server selection.
+  Ookla Speedtest 命令行工具的中文 LuCI 管理界面，支持自动选择或手动指定测速服务器。
 endef
 
 define Build/Configure
@@ -37,7 +37,6 @@ define Package/$(PKG_NAME)/install
 
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_DATA) ./root/usr/share/rpcd/acl.d/luci-app-speedtest.json $(1)/usr/share/rpcd/acl.d/luci-app-speedtest.json
-
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/ucode
 	$(INSTALL_DATA) ./root/usr/share/rpcd/ucode/luci.speedtest.uc $(1)/usr/share/rpcd/ucode/luci.speedtest.uc
 endef
