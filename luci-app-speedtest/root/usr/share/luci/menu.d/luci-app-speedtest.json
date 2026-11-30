@@ -1,6 +1,6 @@
 {
 	"admin/status/speedtest": {
-		"title": "Speedtest",
+		"title": "网络测速",
 		"order": 90,
 		"action": {
 			"type": "view",
