@@ -11,17 +11,19 @@ var STYLE = [
 	'.speedtest-view .speedtest-header{margin-bottom:1.25rem}',
 	'.speedtest-view .speedtest-header h2{margin-bottom:.35rem}',
 	'.speedtest-view .speedtest-panel{padding:1rem;margin:1rem 0;border:1px solid var(--border-color-medium);border-radius:.65rem;background:var(--background-color-low)}',
-	'.speedtest-view .speedtest-panel h3{margin:0 0 1rem;font-size:1.05rem}',
+	'.speedtest-view .speedtest-panel h3{margin:0 0 1rem;font-size:1.05rem;font-weight:700;white-space:nowrap}',
 	'.speedtest-view .speedtest-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem;align-items:start}',
 	'.speedtest-view .speedtest-server-field{min-width:0}',
+	'.speedtest-view .speedtest-server-label{display:block;margin-bottom:.5rem;font-size:1rem;font-weight:700;color:var(--color-text);}',
 	'.speedtest-view .speedtest-server-field select{width:100%;max-width:34rem;text-overflow:ellipsis}',
 	'.speedtest-view .speedtest-custom-server{display:none;margin-top:.65rem;max-width:18rem}',
 	'.speedtest-view .speedtest-custom-server input{width:100%}',
 	'.speedtest-view .speedtest-actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}',
-	'.speedtest-view .speedtest-status{display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .7rem;border-radius:2rem;background:var(--background-color);color:var(--color-text-secondary);font-size:.9rem}',
-	'.speedtest-view .speedtest-status:before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--color-text-secondary)}',
-	'.speedtest-view .speedtest-status.is-running{color:var(--success-color)}',
-	'.speedtest-view .speedtest-status.is-running:before{background:var(--success-color)}',
+	'.speedtest-view .speedtest-status{display:inline-flex;align-items:center;gap:.55rem;padding:.45rem .85rem;border:1px solid var(--border-color-medium);border-radius:2rem;background:var(--background-color);color:var(--color-text-secondary);font-size:.92rem;font-weight:600;line-height:1.35;}',
+	'.speedtest-view .speedtest-status:before{content:"";flex:0 0 .55rem;width:.55rem;height:.55rem;border-radius:50%;background:var(--color-text-secondary)}',
+	'.speedtest-view .speedtest-status.is-idle{color:var(--color-text-secondary)}',
+	'.speedtest-view .speedtest-status.is-running{color:var(--success-color);border-color:var(--success-color);background:var(--success-color-background, var(--background-color));}',
+	'.speedtest-view .speedtest-status.is-running:before{background:var(--success-color);box-shadow:0 0 0 .2rem color-mix(in srgb,var(--success-color) 16%,transparent)}',
 	'.speedtest-view .speedtest-primary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}',
 	'.speedtest-view .speedtest-metric{min-width:0;padding:1rem;border:1px solid var(--border-color-medium);border-radius:.6rem;background:var(--background-color)}',
 	'.speedtest-view .speedtest-metric-label{color:var(--color-text-secondary);font-size:.9rem}',
@@ -170,7 +172,7 @@ return view.extend({
 				E('h3', {}, _('测速控制')),
 				E('div', { 'class': 'speedtest-toolbar' }, [
 					E('div', { 'class': 'speedtest-server-field' }, [
-						E('label', { 'for': 'speedtest-server', 'class': 'cbi-value-title' }, _('测速服务器')),
+						E('label', { 'for': 'speedtest-server', 'class': 'speedtest-server-label' }, _('测速服务器')),
 						selectedServer,
 						customServerField,
 						E('div', { 'class': 'cbi-value-description', 'id': 'speedtest-server-note' }, serverNote)
@@ -264,6 +266,7 @@ return view.extend({
 		if (label) {
 			label.textContent = running ? _('测速进行中…') : _('空闲');
 			label.classList.toggle('is-running', running);
+			label.classList.toggle('is-idle', !running);
 		}
 	},
 
