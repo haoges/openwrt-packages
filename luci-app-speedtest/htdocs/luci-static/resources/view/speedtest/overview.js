@@ -15,6 +15,11 @@ var callStatus = rpc.declare({
 	method: 'status'
 });
 
+var callLicense = rpc.declare({
+	object: 'luci.speedtest',
+	method: 'license'
+});
+
 var callResult = rpc.declare({
 	object: 'luci.speedtest',
 	method: 'result'
@@ -23,7 +28,7 @@ var callResult = rpc.declare({
 var callStart = rpc.declare({
 	object: 'luci.speedtest',
 	method: 'start',
-	params: [ 'server_id' ]
+	params: [ 'server_id', 'accept_terms' ]
 });
 
 var callStop = rpc.declare({
@@ -75,13 +80,15 @@ return view.extend({
 		return Promise.all([
 			callServers(),
 			callStatus(),
-			callResult()
+			callResult(),
+			callLicense()
 		]);
 	},
 
 	render: function(data) {
 		var servers = parseServers(data[0] ? data[0].output : '');
 		var running = !!(data[1] && data[1].running);
+		this.licenseAccepted = !!(data[3] && data[3].accepted);
 		var selectedServer = E('select', {
 			'id': 'speedtest-server',
 			'class': 'cbi-input-select'
@@ -153,10 +160,10 @@ return view.extend({
 				}, '')
 			]),
 
-			E('div', { 'class': 'cbi-section' }, [
-				E('p', { 'class': 'cbi-value-description' },
-					_('First use: run speedtest in an SSH terminal, review and accept Ookla terms, then return here to run tests without interactive prompts.'))
-			])
+			!this.licenseAccepted ? E('div', { 'class': 'alert-message warning' }, [
+				E('strong', {}, _('First-use confirmation required')),
+				E('p', {}, _('The first test will ask you to review and accept Ookla’s license and privacy terms. Click Start test and confirm in the dialog before the test is launched.'))
+			]) : ''
 		]);
 
 		this.node = viewNode;
@@ -171,7 +178,7 @@ return view.extend({
 
 				if (!status.running)
 					return callResult().then(L.bind(function(result) {
-						if (result && result.content)
+						if (result && (result.content || result.error))
 							this.updateResult(result.content, result.error);
 					}, this));
 			}, this));
@@ -294,11 +301,45 @@ return view.extend({
 		var select = document.getElementById('speedtest-server');
 		var serverId = select && select.value ? parseInt(select.value, 10) : 0;
 
-		return callStart(serverId).then(function(result) {
+		if (this.licenseAccepted)
+			return this.startTest(serverId, false);
+
+		var confirmButton = E('button', {
+			'class': 'cbi-button cbi-button-action',
+			'click': function() {
+				ui.hideModal();
+				this.startTest(serverId, true);
+			}.bind(this)
+		}, _('I have read and accept'));
+
+		ui.showModal(_('Ookla license confirmation'), [
+			E('p', {}, _('Before running the first test, please review the following documents:')),
+			E('ul', {}, [
+				E('li', {}, E('a', { 'href': 'https://www.speedtest.net/about/eula', 'target': '_blank', 'rel': 'noopener noreferrer' }, _('End User License Agreement (EULA)'))),
+				E('li', {}, E('a', { 'href': 'https://www.speedtest.net/about/terms', 'target': '_blank', 'rel': 'noopener noreferrer' }, _('Terms of Use'))),
+				E('li', {}, E('a', { 'href': 'https://www.speedtest.net/about/privacy', 'target': '_blank', 'rel': 'noopener noreferrer' }, _('Privacy Policy')))
+			]),
+			E('p', {}, _('By clicking “I have read and accept”, you confirm that you have read and agree to these terms, including the CLI privacy/GDPR confirmation. Ookla will receive the network and test information described in its policies.')),
+		E('div', { 'class': 'right' }, [
+			E('button', {
+				'class': 'cbi-button',
+				'click': ui.hideModal
+			}, _('Cancel')),
+			' ',
+			confirmButton
+		])
+	]);
+	},
+
+	startTest: function(serverId, acceptTerms) {
+		return callStart(serverId, acceptTerms).then(function(result) {
 			if (!result || !result.ok) {
 				ui.addNotification(null, E('p', {}, result && result.error ? result.error : _('Unable to start test.')), 'error');
 				return;
 			}
+
+			if (acceptTerms)
+				this.licenseAccepted = true;
 
 			ui.addNotification(null, result.message || _('Speed test started.'), 'info');
 			this.updateStatus({ running: true });
