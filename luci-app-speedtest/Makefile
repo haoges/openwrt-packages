@@ -1,8 +1,8 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-speedtest
-PKG_VERSION:=1.0.0
-PKG_RELEASE:=8
+PKG_VERSION:=1.1.0
+PKG_RELEASE:=1
 
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=haoges
