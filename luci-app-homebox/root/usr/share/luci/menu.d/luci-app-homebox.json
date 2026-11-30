@@ -6,7 +6,10 @@
 			"path": "homebox"
 		},
 		"depends": {
-			"acl": [ "luci-app-homebox" ]
-		}
+			"acl": [
+				"luci-app-homebox"
+			]
+		},
+		"order": 90
 	}
 }
