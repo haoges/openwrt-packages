@@ -52,6 +52,9 @@ function parseServers(output) {
 }
 
 function formatNumber(value, digits) {
+	if (value == null || value === '')
+		return '--';
+
 	var number = Number(value);
 
 	return isFinite(number) ? number.toFixed(digits == null ? 2 : digits) : '--';
@@ -197,8 +200,17 @@ return view.extend({
 		var raw = document.getElementById('speedtest-json');
 		var result;
 
-		if (!metrics || !content)
+		if (!metrics)
 			return;
+
+		if (!content) {
+			if (error && error.trim()) {
+				metrics.textContent = _('Test failed: ') + error.trim();
+				if (raw)
+					raw.textContent = error.trim();
+			}
+			return;
+		}
 
 		try {
 			result = JSON.parse(content);
