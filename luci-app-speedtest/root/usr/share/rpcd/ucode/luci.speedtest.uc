@@ -1,6 +1,6 @@
 'use strict';
 
-import * as fs from 'fs';
+let fs = require('fs');
 
 const PID_FILE = '/tmp/luci-speedtest.pid';
 const RESULT_FILE = '/tmp/luci-speedtest-result.json';
@@ -37,8 +37,8 @@ function is_running() {
 	if (pid == null)
 		return false;
 
-	let result = run_command('kill -0 ' + pid + ' 2>/dev/null && echo running');
-	return result.output.trim() == 'running';
+	let result = run_command('cat /proc/' + pid + '/comm 2>/dev/null');
+	return result.output.trim() == 'speedtest';
 }
 
 return {
