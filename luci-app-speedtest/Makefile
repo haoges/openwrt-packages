@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-speedtest
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=5
+PKG_RELEASE:=6
 
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=haoges
@@ -15,7 +15,7 @@ define Package/$(PKG_NAME)
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
   TITLE:=Ookla 网络测速 LuCI 界面
-  DEPENDS:=+luci-base +rpcd-mod-ucode +speedtest
+  DEPENDS:=+luci-base +speedtest
 endef
 
 define Package/$(PKG_NAME)/description
@@ -32,13 +32,14 @@ define Package/$(PKG_NAME)/install
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/speedtest
 	$(INSTALL_DATA) ./htdocs/luci-static/resources/view/speedtest/overview.js $(1)/www/luci-static/resources/view/speedtest/overview.js
 
+	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_BIN) ./root/usr/bin/luci-speedtest.sh $(1)/usr/bin/luci-speedtest.sh
+
 	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d
 	$(INSTALL_DATA) ./root/usr/share/luci/menu.d/luci-app-speedtest.json $(1)/usr/share/luci/menu.d/luci-app-speedtest.json
 
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_DATA) ./root/usr/share/rpcd/acl.d/luci-app-speedtest.json $(1)/usr/share/rpcd/acl.d/luci-app-speedtest.json
-	$(INSTALL_DIR) $(1)/usr/share/rpcd/ucode
-	$(INSTALL_DATA) ./root/usr/share/rpcd/ucode/luci.speedtest.uc $(1)/usr/share/rpcd/ucode/luci.speedtest.uc
 endef
 
 $(eval $(call BuildPackage,$(PKG_NAME)))
