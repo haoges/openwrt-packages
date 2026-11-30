@@ -14,7 +14,9 @@ var STYLE = [
 	'.speedtest-view .speedtest-panel h3{margin:0 0 1rem;font-size:1.05rem}',
 	'.speedtest-view .speedtest-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:end}',
 	'.speedtest-view .speedtest-server-field{min-width:0}',
-	'.speedtest-view .speedtest-server-field select{width:100%;max-width:none}',
+	'.speedtest-view .speedtest-server-field select{width:100%;max-width:34rem;text-overflow:ellipsis}',
+	'.speedtest-view .speedtest-custom-server{display:none;margin-top:.65rem;max-width:18rem}',
+	'.speedtest-view .speedtest-custom-server input{width:100%}',
 	'.speedtest-view .speedtest-actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}',
 	'.speedtest-view .speedtest-status{display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .7rem;border-radius:2rem;background:var(--background-color);color:var(--color-text-secondary);font-size:.9rem}',
 	'.speedtest-view .speedtest-status:before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--color-text-secondary)}',
@@ -124,9 +126,32 @@ return view.extend({
 		]);
 
 		servers.forEach(function(server) {
+			var label = '#' + server.id + ' · ' + server.name;
 			selectedServer.appendChild(E('option', {
-				'value': server.id
-			}, server.id + ' - ' + server.name + ' / ' + server.location + ' / ' + server.country));
+				'value': server.id,
+				'title': [ server.name, server.location, server.country ].filter(Boolean).join(' / ')
+			}, label));
+		});
+
+		selectedServer.appendChild(E('option', {
+			'value': 'custom'
+		}, _('自定义服务器 ID…')));
+
+		var customServerField = E('div', { 'id': 'speedtest-custom-server', 'class': 'speedtest-custom-server' }, [
+			E('label', { 'for': 'speedtest-custom-server-id', 'class': 'cbi-value-title' }, _('自定义服务器 ID')),
+			E('input', {
+				'id': 'speedtest-custom-server-id',
+				'type': 'number',
+				'min': '1',
+				'max': '2147483647',
+				'step': '1',
+				'placeholder': _('输入 Ookla 服务器 ID')
+			}),
+			E('div', { 'class': 'cbi-value-description' }, _('输入服务器 ID 后即可指定该服务器进行测速。'))
+		]);
+
+		selectedServer.addEventListener('change', function() {
+			customServerField.style.display = selectedServer.value === 'custom' ? 'block' : 'none';
 		});
 
 		var serverNote = servers.length ?
@@ -147,6 +172,7 @@ return view.extend({
 					E('div', { 'class': 'speedtest-server-field' }, [
 						E('label', { 'for': 'speedtest-server', 'class': 'cbi-value-title' }, _('测速服务器')),
 						selectedServer,
+						customServerField,
 						E('div', { 'class': 'cbi-value-description', 'id': 'speedtest-server-note' }, serverNote)
 					]),
 					E('div', { 'class': 'speedtest-actions' }, [
@@ -346,12 +372,19 @@ return view.extend({
 
 			servers.forEach(function(server) {
 				select.add(E('option', {
-					'value': server.id
-				}, server.id + ' - ' + server.name + ' / ' + server.location + ' / ' + server.country));
+					'value': server.id,
+					'title': [ server.name, server.location, server.country ].filter(Boolean).join(' / ')
+				}, '#' + server.id + ' · ' + server.name));
 			});
+
+			select.add(E('option', { 'value': 'custom' }, _('自定义服务器 ID…')));
 
 			if (selected && select.querySelector('option[value="' + selected + '"]'))
 				select.value = selected;
+
+			var customField = document.getElementById('speedtest-custom-server');
+			if (customField)
+				customField.style.display = select.value === 'custom' ? 'block' : 'none';
 
 			if (note)
 				note.textContent = servers.length ?
@@ -371,6 +404,17 @@ return view.extend({
 	handleStart: function() {
 		var select = document.getElementById('speedtest-server');
 		var serverId = select && select.value ? select.value : '0';
+
+		if (serverId === 'custom') {
+			var customInput = document.getElementById('speedtest-custom-server-id');
+			serverId = customInput ? customInput.value.trim() : '';
+			if (!/^[1-9][0-9]*$/.test(serverId) || Number(serverId) > 2147483647) {
+				ui.addNotification(null, _('请输入有效的服务器 ID（1–2147483647）。'), 'warning');
+				if (customInput)
+					customInput.focus();
+				return;
+			}
+		}
 
 		if (this.licenseAccepted)
 			return this.startTest(serverId, false);
