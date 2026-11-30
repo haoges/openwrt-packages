@@ -12,7 +12,7 @@ var STYLE = [
 	'.speedtest-view .speedtest-header h2{margin-bottom:.35rem}',
 	'.speedtest-view .speedtest-panel{padding:1rem;margin:1rem 0;border:1px solid var(--border-color-medium);border-radius:.65rem;background:var(--background-color-low)}',
 	'.speedtest-view .speedtest-panel h3{margin:0 0 1rem;font-size:1.05rem}',
-	'.speedtest-view .speedtest-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:end}',
+	'.speedtest-view .speedtest-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem;align-items:start}',
 	'.speedtest-view .speedtest-server-field{min-width:0}',
 	'.speedtest-view .speedtest-server-field select{width:100%;max-width:34rem;text-overflow:ellipsis}',
 	'.speedtest-view .speedtest-custom-server{display:none;margin-top:.65rem;max-width:18rem}',
