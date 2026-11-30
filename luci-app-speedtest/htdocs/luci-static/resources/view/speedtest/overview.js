@@ -1,40 +1,25 @@
 'use strict';
 'require view';
-'require rpc';
+'require fs';
 'require poll';
 'require ui';
 'require dom';
 
-var callServers = rpc.declare({
-	object: 'luci.speedtest',
-	method: 'servers'
-});
+var SCRIPT = '/usr/bin/luci-speedtest.sh';
 
-var callStatus = rpc.declare({
-	object: 'luci.speedtest',
-	method: 'status'
-});
+function runAction(action, args) {
+	return fs.exec(SCRIPT, [ action ].concat(args || []));
+}
 
-var callLicense = rpc.declare({
-	object: 'luci.speedtest',
-	method: 'license'
-});
+function outputOf(result) {
+	return result && result.stdout ? result.stdout : '';
+}
 
-var callResult = rpc.declare({
-	object: 'luci.speedtest',
-	method: 'result'
-});
-
-var callStart = rpc.declare({
-	object: 'luci.speedtest',
-	method: 'start',
-	params: [ 'server_id', 'accept_terms' ]
-});
-
-var callStop = rpc.declare({
-	object: 'luci.speedtest',
-	method: 'stop'
-});
+function errorOf(result) {
+	return (result && result.stderr ? result.stderr : '') ||
+		(result && result.stdout ? result.stdout : '') ||
+		_('未知错误');
+}
 
 function parseServers(output) {
 	var servers = [];
@@ -42,7 +27,6 @@ function parseServers(output) {
 
 	lines.forEach(function(line) {
 		var match = line.replace(/\t/g, '    ').match(/^\s*(\d+)\s+(.+?)\s{2,}(.+?)\s{2,}(.+?)\s*$/);
-
 		if (match) {
 			servers.push({
 				id: match[1],
@@ -61,7 +45,6 @@ function formatNumber(value, digits) {
 		return '--';
 
 	var number = Number(value);
-
 	return isFinite(number) ? number.toFixed(digits == null ? 2 : digits) : '--';
 }
 
@@ -78,22 +61,24 @@ function metric(title, value, unit) {
 return view.extend({
 	load: function() {
 		return Promise.all([
-			callServers(),
-			callStatus(),
-			callResult(),
-			callLicense()
+			runAction('servers').catch(function() { return null; }),
+			runAction('status').catch(function() { return null; }),
+			runAction('result').catch(function() { return null; }),
+			runAction('error').catch(function() { return null; }),
+			runAction('license').catch(function() { return null; })
 		]);
 	},
 
 	render: function(data) {
-		var servers = parseServers(data[0] ? data[0].output : '');
-		var running = !!(data[1] && data[1].running);
-		this.licenseAccepted = !!(data[3] && data[3].accepted);
+		var servers = parseServers(outputOf(data[0]));
+		var running = outputOf(data[1]).trim() === 'running';
+		this.licenseAccepted = outputOf(data[4]).trim() === 'accepted';
+
 		var selectedServer = E('select', {
 			'id': 'speedtest-server',
 			'class': 'cbi-input-select'
 		}, [
-			E('option', { 'value': '' }, _('自动选择服务器（推荐）'))
+			E('option', { 'value': '0' }, _('自动选择服务器（推荐）'))
 		]);
 
 		servers.forEach(function(server) {
@@ -103,13 +88,13 @@ return view.extend({
 		});
 
 		var serverNote = servers.length ?
-			_('已找到 %d 个附近的测速服务器').format(servers.length) :
+			_('已找到 %d 个测速服务器').format(servers.length) :
 			_('尚未加载服务器列表，点击“刷新服务器列表”重试。');
 
 		var viewNode = E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, _('Ookla 网络测速')),
 			E('div', { 'class': 'cbi-map-descr' },
-				_('Ookla 官方 Speedtest 命令行测速工具。可选择附近的服务器，也可以由 Ookla 自动选择。')),
+				_('使用 Ookla 官方 Speedtest 命令行工具测试路由器当前网络连接速度。')),
 
 			E('div', { 'class': 'cbi-section' }, [
 				E('div', { 'class': 'cbi-section-node' }, [
@@ -147,8 +132,7 @@ return view.extend({
 
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('最近一次测速结果')),
-				E('div', { 'id': 'speedtest-metrics', 'class': 'table' },
-					_('暂无测速结果。')),
+				E('div', { 'id': 'speedtest-metrics', 'class': 'table' }, _('暂无测速结果。')),
 				E('div', { 'id': 'speedtest-details', 'style': 'margin-top: 1em' })
 			]),
 
@@ -162,26 +146,31 @@ return view.extend({
 
 			!this.licenseAccepted ? E('div', { 'class': 'alert-message warning' }, [
 				E('strong', {}, _('首次使用需要确认许可协议')),
-				E('p', {}, _('首次测速时，需要阅读并接受 Ookla 的许可协议和隐私条款。点击“开始测速”，并在弹窗中确认后即可启动测速。'))
+				E('p', {}, _('首次测速前，请阅读 Ookla 的许可协议、使用条款及隐私政策，并在开始测速时明确确认。'))
 			]) : ''
 		]);
 
 		this.node = viewNode;
 		this.updateStatus({ running: running });
 
-		if (data[2] && data[2].content)
-			this.updateResult(data[2].content, data[2].error);
+		if (outputOf(data[2]).trim())
+			this.updateResult(outputOf(data[2]), outputOf(data[3]));
 
 		poll.add(L.bind(function() {
-			return callStatus().then(L.bind(function(status) {
-				this.updateStatus(status);
+			return runAction('status').then(L.bind(function(status) {
+				var active = outputOf(status).trim() === 'running';
+				this.updateStatus({ running: active });
 
-				if (!status.running)
-					return callResult().then(L.bind(function(result) {
-						if (result && (result.content || result.error))
-							this.updateResult(result.content, result.error);
+				if (!active) {
+					return Promise.all([
+						runAction('result').catch(function() { return null; }),
+						runAction('error').catch(function() { return null; })
+					]).then(L.bind(function(result) {
+						if (outputOf(result[0]).trim() || outputOf(result[1]).trim())
+							this.updateResult(outputOf(result[0]), outputOf(result[1]));
 					}, this));
-			}, this));
+				}
+			}, this)).catch(function() {});
 		}, this), 3);
 
 		return viewNode;
@@ -268,8 +257,11 @@ return view.extend({
 	},
 
 	handleRefreshServers: function() {
-		return callServers().then(function(result) {
-			var servers = parseServers(result ? result.output : '');
+		return runAction('servers').then(function(result) {
+			if (result.code !== 0)
+				throw new Error(errorOf(result));
+
+			var servers = parseServers(outputOf(result));
 			var select = document.getElementById('speedtest-server');
 			var note = document.getElementById('speedtest-server-note');
 
@@ -287,11 +279,11 @@ return view.extend({
 
 			if (note)
 				note.textContent = servers.length ?
-					_('已找到 %d 个附近的测速服务器').format(servers.length) :
+					_('已找到 %d 个测速服务器').format(servers.length) :
 					_('未找到测速服务器，请检查网络连接。');
 
 			ui.addNotification(null, servers.length ?
-				_('服务器列表已刷新。') : _('没有获取到服务器列表。'), servers.length ? 'info' : 'warning');
+				_('服务器列表已刷新。') : _('没有获取到测速服务器。'), servers.length ? 'info' : 'warning');
 		}).catch(function(error) {
 			ui.addNotification(null, E('p', {}, _('加载服务器列表失败：') + error), 'error');
 		});
@@ -299,7 +291,7 @@ return view.extend({
 
 	handleStart: function() {
 		var select = document.getElementById('speedtest-server');
-		var serverId = select && select.value ? parseInt(select.value, 10) : 0;
+		var serverId = select && select.value ? select.value : '0';
 
 		if (this.licenseAccepted)
 			return this.startTest(serverId, false);
@@ -319,29 +311,29 @@ return view.extend({
 				E('li', {}, E('a', { 'href': 'https://www.speedtest.net/about/terms', 'target': '_blank', 'rel': 'noopener noreferrer' }, _('使用条款'))),
 				E('li', {}, E('a', { 'href': 'https://www.speedtest.net/about/privacy', 'target': '_blank', 'rel': 'noopener noreferrer' }, _('隐私政策')))
 			]),
-			E('p', {}, _('点击“我已阅读并接受”，即表示你已阅读并同意上述条款，同时确认接受 CLI 隐私及 GDPR 相关提示。Ookla 将按照其政策收集网络和测速相关信息。')),
-		E('div', { 'class': 'right' }, [
-			E('button', {
-				'class': 'cbi-button',
-				'click': ui.hideModal
-			}, _('取消')),
-			' ',
-			confirmButton
-		])
+			E('p', {}, _('点击“我已阅读并接受”，即表示你已阅读并同意上述条款及 CLI 隐私、GDPR 相关提示。Ookla 将按照其政策收集网络和测速相关信息。')),
+			E('div', { 'class': 'right' }, [
+				E('button', {
+					'class': 'cbi-button',
+					'click': ui.hideModal
+				}, _('取消')),
+				' ',
+				confirmButton
+			])
 		]);
 	},
 
 	startTest: function(serverId, acceptTerms) {
-		return callStart(serverId, acceptTerms).then(function(result) {
-			if (!result || !result.ok) {
-				ui.addNotification(null, E('p', {}, result && result.error ? result.error : _('无法启动测速。')), 'error');
+		return runAction('start', [ serverId, acceptTerms ? '1' : '0' ]).then(function(result) {
+			if (result.code !== 0) {
+				ui.addNotification(null, E('p', {}, errorOf(result)), 'error');
 				return;
 			}
 
 			if (acceptTerms)
 				this.licenseAccepted = true;
 
-			ui.addNotification(null, result.message || _('测速已启动。'), 'info');
+			ui.addNotification(null, _('测速任务已启动。'), 'info');
 			this.updateStatus({ running: true });
 		}.bind(this)).catch(function(error) {
 			ui.addNotification(null, E('p', {}, _('启动测速失败：') + error), 'error');
@@ -349,9 +341,9 @@ return view.extend({
 	},
 
 	handleStop: function() {
-		return callStop().then(function(result) {
-			if (!result || !result.ok) {
-				ui.addNotification(null, E('p', {}, result && result.error ? result.error : _('无法停止测速。')), 'warning');
+		return runAction('stop').then(function(result) {
+			if (result.code !== 0) {
+				ui.addNotification(null, E('p', {}, errorOf(result)), 'warning');
 				return;
 			}
 
