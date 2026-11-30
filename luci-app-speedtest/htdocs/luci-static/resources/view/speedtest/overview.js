@@ -7,6 +7,39 @@
 
 var SCRIPT = '/usr/bin/luci-speedtest.sh';
 
+var STYLE = [
+	'.speedtest-view .speedtest-header{margin-bottom:1.25rem}',
+	'.speedtest-view .speedtest-header h2{margin-bottom:.35rem}',
+	'.speedtest-view .speedtest-panel{padding:1rem;margin:1rem 0;border:1px solid var(--border-color-medium);border-radius:.65rem;background:var(--background-color-low)}',
+	'.speedtest-view .speedtest-panel h3{margin:0 0 1rem;font-size:1.05rem}',
+	'.speedtest-view .speedtest-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:end}',
+	'.speedtest-view .speedtest-server-field{min-width:0}',
+	'.speedtest-view .speedtest-server-field select{width:100%;max-width:none}',
+	'.speedtest-view .speedtest-actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}',
+	'.speedtest-view .speedtest-status{display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .7rem;border-radius:2rem;background:var(--background-color);color:var(--color-text-secondary);font-size:.9rem}',
+	'.speedtest-view .speedtest-status:before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--color-text-secondary)}',
+	'.speedtest-view .speedtest-status.is-running{color:var(--success-color)}',
+	'.speedtest-view .speedtest-status.is-running:before{background:var(--success-color)}',
+	'.speedtest-view .speedtest-primary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}',
+	'.speedtest-view .speedtest-metric{min-width:0;padding:1rem;border:1px solid var(--border-color-medium);border-radius:.6rem;background:var(--background-color)}',
+	'.speedtest-view .speedtest-metric-label{color:var(--color-text-secondary);font-size:.9rem}',
+	'.speedtest-view .speedtest-metric-value{margin-top:.35rem;font-size:clamp(1.7rem,4vw,2.6rem);font-weight:700;line-height:1.15;overflow-wrap:anywhere}',
+	'.speedtest-view .speedtest-metric-unit{margin-left:.35rem;color:var(--color-text-secondary);font-size:.9rem;font-weight:400}',
+	'.speedtest-view .speedtest-secondary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin-top:.8rem}',
+	'.speedtest-view .speedtest-secondary-grid .speedtest-metric{padding:.8rem}',
+	'.speedtest-view .speedtest-secondary-grid .speedtest-metric-value{font-size:1.35rem}',
+	'.speedtest-view .speedtest-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}',
+	'.speedtest-view .speedtest-info-item{min-width:0;padding:.7rem .8rem;border-radius:.45rem;background:var(--background-color)}',
+	'.speedtest-view .speedtest-info-label{display:block;margin-bottom:.2rem;color:var(--color-text-secondary);font-size:.82rem}',
+	'.speedtest-view .speedtest-info-value{overflow-wrap:anywhere}',
+	'.speedtest-view .speedtest-json{margin-top:1rem;border:1px solid var(--border-color-medium);border-radius:.55rem;background:var(--background-color)}',
+	'.speedtest-view .speedtest-json summary{padding:.75rem 1rem;cursor:pointer;font-weight:600}',
+	'.speedtest-view .speedtest-json pre{max-height:32rem;overflow:auto;margin:0;padding:1rem;border-top:1px solid var(--border-color-medium);white-space:pre-wrap;overflow-wrap:anywhere}',
+	'.speedtest-view .speedtest-empty{padding:1.2rem;text-align:center;color:var(--color-text-secondary)}',
+	'@media(max-width:700px){.speedtest-view .speedtest-toolbar{grid-template-columns:minmax(0,1fr)}.speedtest-view .speedtest-actions{align-items:stretch}.speedtest-view .speedtest-actions button{flex:1}}',
+	'@media(max-width:480px){.speedtest-view .speedtest-primary-grid{grid-template-columns:1fr 1fr;gap:.5rem}.speedtest-view .speedtest-secondary-grid{gap:.5rem}.speedtest-view .speedtest-metric{padding:.7rem}.speedtest-view .speedtest-secondary-grid .speedtest-metric-value{font-size:1.15rem}.speedtest-view .speedtest-info-grid{grid-template-columns:1fr}}'
+].join('\n');
+
 function runAction(action, args) {
 	return fs.exec(SCRIPT, [ action ].concat(args || []));
 }
@@ -48,13 +81,20 @@ function formatNumber(value, digits) {
 	return isFinite(number) ? number.toFixed(digits == null ? 2 : digits) : '--';
 }
 
-function metric(title, value, unit) {
-	return E('div', { 'class': 'cbi-value' }, [
-		E('div', { 'class': 'cbi-value-title' }, title),
-		E('div', { 'class': 'cbi-value-field' }, [
-			E('strong', { 'style': 'font-size: 1.6em' }, value),
-			unit ? E('span', { 'style': 'margin-left: 0.35em; color: var(--color-text-secondary)' }, unit) : ''
+function metric(title, value, unit, primary) {
+	return E('div', { 'class': 'speedtest-metric' + (primary ? ' speedtest-metric-primary' : '') }, [
+		E('div', { 'class': 'speedtest-metric-label' }, title),
+		E('div', { 'class': 'speedtest-metric-value' }, [
+			value,
+			unit ? E('span', { 'class': 'speedtest-metric-unit' }, unit) : ''
 		])
+	]);
+}
+
+function infoItem(title, value) {
+	return E('div', { 'class': 'speedtest-info-item' }, [
+		E('span', { 'class': 'speedtest-info-label' }, title),
+		E('div', { 'class': 'speedtest-info-value' }, value || '--')
 	]);
 }
 
@@ -73,6 +113,8 @@ return view.extend({
 		var servers = parseServers(outputOf(data[0]));
 		var running = outputOf(data[1]).trim() === 'running';
 		this.licenseAccepted = outputOf(data[4]).trim() === 'accepted';
+		this.lastResultContent = null;
+		this.lastResultError = null;
 
 		var selectedServer = E('select', {
 			'id': 'speedtest-server',
@@ -91,60 +133,67 @@ return view.extend({
 			_('已找到 %d 个测速服务器').format(servers.length) :
 			_('尚未加载服务器列表，点击“刷新服务器列表”重试。');
 
-		var viewNode = E('div', { 'class': 'cbi-map' }, [
-			E('h2', {}, _('Ookla 网络测速')),
-			E('div', { 'class': 'cbi-map-descr' },
-				_('使用 Ookla 官方 Speedtest 命令行工具测试路由器当前网络连接速度。')),
+		var viewNode = E('div', { 'class': 'cbi-map speedtest-view' }, [
+			E('style', {}, STYLE),
+			E('div', { 'class': 'speedtest-header' }, [
+				E('h2', {}, _('Ookla 网络测速')),
+				E('div', { 'class': 'cbi-map-descr' },
+					_('使用 Ookla 官方 Speedtest 命令行工具测试路由器当前网络连接速度。'))
+			]),
 
-			E('div', { 'class': 'cbi-section' }, [
-				E('div', { 'class': 'cbi-section-node' }, [
-					E('label', { 'for': 'speedtest-server', 'class': 'cbi-value-title' }, _('测速服务器')),
-					E('div', { 'class': 'cbi-value-field' }, [
+			E('section', { 'class': 'speedtest-panel' }, [
+				E('h3', {}, _('测速控制')),
+				E('div', { 'class': 'speedtest-toolbar' }, [
+					E('div', { 'class': 'speedtest-server-field' }, [
+						E('label', { 'for': 'speedtest-server', 'class': 'cbi-value-title' }, _('测速服务器')),
 						selectedServer,
+						E('div', { 'class': 'cbi-value-description', 'id': 'speedtest-server-note' }, serverNote)
+					]),
+					E('div', { 'class': 'speedtest-actions' }, [
 						E('button', {
 							'class': 'cbi-button cbi-button-action',
-							'style': 'margin-left: 0.5em',
+							'id': 'speedtest-start',
+							'disabled': running,
+							'click': ui.createHandlerFn(this, 'handleStart')
+						}, _('开始测速')),
+						E('button', {
+							'class': 'cbi-button cbi-button-negative',
+							'id': 'speedtest-stop',
+							'disabled': !running,
+							'click': ui.createHandlerFn(this, 'handleStop')
+						}, _('停止测速')),
+						E('button', {
+							'class': 'cbi-button',
+							'id': 'speedtest-refresh',
 							'click': ui.createHandlerFn(this, 'handleRefreshServers')
-						}, _('刷新服务器列表')),
-						E('div', { 'class': 'cbi-value-description', 'id': 'speedtest-server-note' }, serverNote)
+						}, _('刷新服务器'))
 					])
 				]),
-				E('div', { 'class': 'cbi-section-node' }, [
-					E('button', {
-						'class': 'cbi-button cbi-button-action',
-						'id': 'speedtest-start',
-						'disabled': running,
-						'click': ui.createHandlerFn(this, 'handleStart')
-					}, _('开始测速')),
-					E('button', {
-						'class': 'cbi-button cbi-button-negative',
-						'id': 'speedtest-stop',
-						'style': 'margin-left: 0.5em',
-						'disabled': !running,
-						'click': ui.createHandlerFn(this, 'handleStop')
-					}, _('停止测速')),
-					E('span', {
-						'id': 'speedtest-status',
-						'style': 'margin-left: 1em'
-					}, running ? _('测速进行中…') : _('空闲'))
+				E('div', { 'style': 'margin-top:.9rem' }, [
+					E('span', { 'id': 'speedtest-status', 'class': 'speedtest-status' },
+						running ? _('测速进行中…') : _('空闲'))
 				])
 			]),
 
-			E('div', { 'class': 'cbi-section' }, [
+			E('section', { 'class': 'speedtest-panel' }, [
 				E('h3', {}, _('最近一次测速结果')),
-				E('div', { 'id': 'speedtest-metrics', 'class': 'table' }, _('暂无测速结果。')),
-				E('div', { 'id': 'speedtest-details', 'style': 'margin-top: 1em' })
+				E('div', { 'id': 'speedtest-metrics' }, [
+					E('div', { 'class': 'speedtest-empty' }, _('暂无测速结果，点击“开始测速”运行测试。'))
+				]),
+				E('div', { 'id': 'speedtest-details', 'style': 'margin-top:1rem' })
 			]),
 
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('原始 JSON 测速数据')),
-				E('pre', {
-					'id': 'speedtest-json',
-					'style': 'white-space: pre-wrap; overflow-wrap: anywhere'
-				}, '')
+			E('div', { 'id': 'speedtest-json-wrap', 'class': 'speedtest-json' }, [
+				E('details', { 'id': 'speedtest-json-details' }, [
+					E('summary', {}, _('查看原始 JSON 测速数据')),
+					E('pre', {
+						'id': 'speedtest-json',
+						'style': 'white-space:pre-wrap;overflow-wrap:anywhere'
+					}, _('完成测速后，这里将显示原始 JSON 数据。'))
+				])
 			]),
 
-			!this.licenseAccepted ? E('div', { 'class': 'alert-message warning' }, [
+			!this.licenseAccepted ? E('div', { 'class': 'alert-message warning', 'style': 'margin-top:1rem' }, [
 				E('strong', {}, _('首次使用需要确认许可协议')),
 				E('p', {}, _('首次测速前，请阅读 Ookla 的许可协议、使用条款及隐私政策，并在开始测速时明确确认。'))
 			]) : ''
@@ -186,14 +235,23 @@ return view.extend({
 			start.disabled = running;
 		if (stop)
 			stop.disabled = !running;
-		if (label)
+		if (label) {
 			label.textContent = running ? _('测速进行中…') : _('空闲');
+			label.classList.toggle('is-running', running);
+		}
 	},
 
 	updateResult: function(content, error) {
+		if (content === this.lastResultContent && error === this.lastResultError)
+			return;
+
+		this.lastResultContent = content;
+		this.lastResultError = error;
+
 		var metrics = document.getElementById('speedtest-metrics');
 		var details = document.getElementById('speedtest-details');
 		var raw = document.getElementById('speedtest-json');
+		var rawDetails = document.getElementById('speedtest-json-details');
 		var result;
 
 		if (!metrics)
@@ -204,6 +262,8 @@ return view.extend({
 				metrics.textContent = _('测速失败：') + error.trim();
 				if (raw)
 					raw.textContent = error.trim();
+				if (rawDetails)
+					rawDetails.open = false;
 			}
 			return;
 		}
@@ -215,6 +275,8 @@ return view.extend({
 			metrics.textContent = _('无法解析测速结果。');
 			if (raw)
 				raw.textContent = content;
+			if (rawDetails)
+				rawDetails.open = false;
 			return;
 		}
 
@@ -226,37 +288,47 @@ return view.extend({
 		var downloadMbps = Number(download.bandwidth) * 8 / 1000000;
 		var uploadMbps = Number(upload.bandwidth) * 8 / 1000000;
 
-		dom.content(metrics, E('div', { 'class': 'cbi-section' }, [
-			E('div', { 'class': 'flex-grid' }, [
-				metric(_('下载速度'), formatNumber(downloadMbps), 'Mbps'),
-				metric(_('上传速度'), formatNumber(uploadMbps), 'Mbps'),
+		dom.content(metrics, E('div', {}, [
+			E('div', { 'class': 'speedtest-primary-grid' }, [
+				metric(_('下载速度'), formatNumber(downloadMbps), 'Mbps', true),
+				metric(_('上传速度'), formatNumber(uploadMbps), 'Mbps', true)
+			]),
+			E('div', { 'class': 'speedtest-secondary-grid' }, [
 				metric(_('延迟'), formatNumber(ping.latency), 'ms'),
 				metric(_('抖动'), formatNumber(ping.jitter), 'ms'),
 				metric(_('丢包率'), formatNumber(result.packetLoss), '%')
 			])
 		]));
 
-		var info = [
-			_('网络运营商') + '：' + (result.isp || '--'),
-			_('公网 IP') + '：' + (iface.externalIp || '--'),
-			_('测速服务器') + '：' + (server.name || '--'),
-			_('服务器位置') + '：' + [ server.location, server.country ].filter(Boolean).join('，'),
-			_('服务器 ID') + '：' + (server.id || '--'),
-			_('测速结果链接') + '：' + (result.result && result.result.url ? result.result.url : '--')
-		];
+		var resultUrl = result.result && result.result.url ? result.result.url : '';
+		var resultLink = /^https?:\/\//i.test(resultUrl) ?
+			E('a', { 'href': resultUrl, 'target': '_blank', 'rel': 'noopener noreferrer' }, resultUrl) :
+			(resultUrl || '--');
 
-		dom.content(details, E('ul', {}, info.map(function(item) {
-			return E('li', {}, item);
-		})));
+		dom.content(details, E('div', { 'class': 'speedtest-info-grid' }, [
+			infoItem(_('网络运营商'), result.isp),
+			infoItem(_('公网 IP'), iface.externalIp),
+			infoItem(_('测速服务器'), server.name),
+			infoItem(_('服务器位置'), [ server.location, server.country ].filter(Boolean).join('，')),
+			infoItem(_('服务器 ID'), server.id),
+			infoItem(_('测速结果链接'), resultLink)
+		]));
 
 		if (raw)
 			raw.textContent = JSON.stringify(result, null, 2);
+
+		if (rawDetails)
+			rawDetails.open = false;
 
 		if (error && error.trim())
 			ui.addNotification(null, E('pre', {}, error.trim()), 'warning');
 	},
 
 	handleRefreshServers: function() {
+		var button = document.getElementById('speedtest-refresh');
+		if (button)
+			button.disabled = true;
+
 		return runAction('servers').then(function(result) {
 			if (result.code !== 0)
 				throw new Error(errorOf(result));
@@ -268,6 +340,7 @@ return view.extend({
 			if (!select)
 				return;
 
+			var selected = select.value;
 			while (select.options.length > 1)
 				select.remove(1);
 
@@ -276,6 +349,9 @@ return view.extend({
 					'value': server.id
 				}, server.id + ' - ' + server.name + ' / ' + server.location + ' / ' + server.country));
 			});
+
+			if (selected && select.querySelector('option[value="' + selected + '"]'))
+				select.value = selected;
 
 			if (note)
 				note.textContent = servers.length ?
@@ -286,6 +362,9 @@ return view.extend({
 				_('服务器列表已刷新。') : _('没有获取到测速服务器。'), servers.length ? 'info' : 'warning');
 		}).catch(function(error) {
 			ui.addNotification(null, E('p', {}, _('加载服务器列表失败：') + error), 'error');
+		}).finally(function() {
+			if (button)
+				button.disabled = false;
 		});
 	},
 
@@ -333,6 +412,8 @@ return view.extend({
 			if (acceptTerms)
 				this.licenseAccepted = true;
 
+			this.lastResultContent = null;
+			this.lastResultError = null;
 			ui.addNotification(null, _('测速任务已启动。'), 'info');
 			this.updateStatus({ running: true });
 		}.bind(this)).catch(function(error) {
