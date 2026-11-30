@@ -1,0 +1,22 @@
+{
+	"luci-app-speedtest": {
+		"description": "Grant access to Ookla Speedtest",
+		"read": {
+			"ubus": {
+				"luci.speedtest": [
+					"servers",
+					"status",
+					"result"
+				]
+			}
+		},
+		"write": {
+			"ubus": {
+				"luci.speedtest": [
+					"start",
+					"stop"
+				]
+			}
+		}
+	}
+}
