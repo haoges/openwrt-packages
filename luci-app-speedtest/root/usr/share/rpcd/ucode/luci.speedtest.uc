@@ -101,43 +101,58 @@ return {
 				accept_terms: false
 			},
 			call: function(request) {
-				let server_id = request.args.server_id ?? 0;
-				let accept_terms = request.args.accept_terms ?? false;
+				let stage = '读取请求参数';
 
-				if (server_id != 0 && (server_id < 1 || server_id > 2147483647 || server_id != int(server_id)))
-					return { ok: false, error: '服务器 ID 无效' };
+				try {
+					let server_id = request.args.server_id ?? 0;
+					let accept_terms = request.args.accept_terms ?? false;
 
-				if (type(accept_terms) != 'bool')
-					return { ok: false, error: '许可协议确认值无效' };
+					stage = '校验服务器 ID';
+					if (server_id != 0 && (server_id < 1 || server_id > 2147483647 || server_id != int(server_id)))
+						return { ok: false, error: '服务器 ID 无效' };
 
-				if (is_running())
-					return { ok: false, error: '测速任务已经在运行' };
+					stage = '校验许可参数';
+					if (type(accept_terms) != 'bool')
+						return { ok: false, error: '许可协议确认值无效' };
 
-				let accepted = license_accepted();
+					stage = '检查测速进程';
+					if (is_running())
+						return { ok: false, error: '测速任务已经在运行' };
 
-				if (!accepted && !accept_terms)
-					return { ok: false, error: '首次测速前，请先阅读并接受 Ookla 许可协议' };
+					stage = '检查许可状态';
+					let accepted = license_accepted();
 
-				let server_arg = server_id > 0 ? ' --server-id=' + server_id : '';
-				let license_arg = !accepted && accept_terms ? ' --accept-license --accept-gdpr' : '';
+					if (!accepted && !accept_terms)
+						return { ok: false, error: '首次测速前，请先阅读并接受 Ookla 许可协议' };
 
-				run_command('rm -f ' + RESULT_FILE + ' ' + ERROR_FILE);
-				let command = 'nohup /usr/bin/speedtest --format=json --progress=no' + license_arg + server_arg +
-					' > ' + RESULT_FILE + ' 2> ' + ERROR_FILE + ' < /dev/null & echo $! > ' + PID_FILE;
+					stage = '准备测速命令';
+					let server_arg = server_id > 0 ? ' --server-id=' + server_id : '';
+					let license_arg = !accepted && accept_terms ? ' --accept-license --accept-gdpr' : '';
 
-				let started = run_command(command);
+					run_command('rm -f ' + RESULT_FILE + ' ' + ERROR_FILE);
+					let command = 'nohup /usr/bin/speedtest --format=json --progress=no' + license_arg + server_arg +
+						' > ' + RESULT_FILE + ' 2> ' + ERROR_FILE + ' < /dev/null & echo $! > ' + PID_FILE;
 
-				if (started.code == 0 && !accepted && accept_terms)
-					run_command('touch ' + LICENSE_FILE);
+					stage = '执行测速启动命令';
+					let started = run_command(command);
 
-				return {
-					ok: started.code == 0,
-					server_id: server_id,
-					message: server_id > 0 ? '正在使用指定服务器测速' : '正在自动选择服务器测速'
-				};
+					if (started.code == 0 && !accepted && accept_terms)
+						run_command('touch ' + LICENSE_FILE);
+
+					return {
+						ok: started.code == 0,
+						server_id: server_id,
+						message: server_id > 0 ? '正在使用指定服务器测速' : '正在自动选择服务器测速'
+					};
+				}
+				catch (e) {
+					return {
+						ok: false,
+						error: 'Speedtest 后端异常，发生阶段：' + stage
+					};
+				}
 			}
 		},
-
 		stop: {
 			call: function() {
 				let pid = get_pid();
