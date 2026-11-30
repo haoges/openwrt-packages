@@ -118,7 +118,12 @@ cmd_start() {
 
 	rm -f "$RESULT_FILE" "$ERROR_FILE" "$PID_FILE" "$CHILD_PID_FILE"
 
-	nohup "$SCRIPT" _run "$server_id" "$accept_terms" >/dev/null 2>&1 </dev/null &
+	license_arg=0
+	if [ ! -f "$LICENSE_FILE" ] && [ "$accept_terms" -eq 1 ]; then
+		license_arg=1
+	fi
+
+	nohup "$SCRIPT" _run "$server_id" "$license_arg" >/dev/null 2>&1 </dev/null &
 	pid=$!
 	if ! is_pid "$pid"; then
 		rm -rf "$LOCK_DIR"
@@ -147,7 +152,7 @@ cmd_run() {
 	trap 'child="$(cat "$CHILD_PID_FILE" 2>/dev/null)"; is_pid "$child" && kill "$child" 2>/dev/null; cleanup; exit 143' INT TERM
 	trap cleanup EXIT
 
-	if [ "$accept_terms" -eq 1 ] && [ -f "$LICENSE_FILE" ]; then
+	if [ "$accept_terms" -eq 1 ]; then
 		set -- --accept-license --accept-gdpr --format=json --progress=no
 	else
 		set -- --format=json --progress=no
