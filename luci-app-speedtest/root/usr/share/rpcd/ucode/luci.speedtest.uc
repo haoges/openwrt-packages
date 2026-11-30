@@ -24,9 +24,9 @@ function run_command(command) {
 
 function get_pid() {
 	let result = run_command('cat ' + PID_FILE + ' 2>/dev/null');
-	let pid = result.output.trim();
+	let pid = trim(result.output);
 
-	if (!/^[0-9]+$/.test(pid))
+	if (match(pid, /^[0-9]+$/) == null)
 		return null;
 
 	return pid;
@@ -39,7 +39,7 @@ function is_running() {
 		return false;
 
 	let result = run_command('cat /proc/' + pid + '/comm 2>/dev/null');
-	return result.output.trim() == 'speedtest';
+	return trim(result.output) == 'speedtest';
 }
 
 function license_accepted() {
@@ -105,18 +105,18 @@ return {
 				let accept_terms = request.args.accept_terms ?? false;
 
 				if (server_id != 0 && (server_id < 1 || server_id > 2147483647 || server_id != int(server_id)))
-					return { ok: false, error: 'Invalid server ID' };
+					return { ok: false, error: '服务器 ID 无效' };
 
 				if (typeof(accept_terms) != 'boolean')
-					return { ok: false, error: 'Invalid license confirmation value' };
+					return { ok: false, error: '许可协议确认值无效' };
 
 				if (is_running())
-					return { ok: false, error: 'A speed test is already running' };
+					return { ok: false, error: '测速任务已经在运行' };
 
 				let accepted = license_accepted();
 
 				if (!accepted && !accept_terms)
-					return { ok: false, error: 'Please review and accept the Ookla license terms before the first test' };
+					return { ok: false, error: '首次测速前，请先阅读并接受 Ookla 许可协议' };
 
 				let server_arg = server_id > 0 ? ' --server-id=' + server_id : '';
 				let license_arg = !accepted && accept_terms ? ' --accept-license --accept-gdpr' : '';
@@ -133,7 +133,7 @@ return {
 				return {
 					ok: started.code == 0,
 					server_id: server_id,
-					message: server_id > 0 ? 'Testing with selected server' : 'Testing with automatic server selection'
+					message: server_id > 0 ? '正在使用指定服务器测速' : '正在自动选择服务器测速'
 				};
 			}
 		},
@@ -143,12 +143,12 @@ return {
 				let pid = get_pid();
 
 				if (pid == null || !is_running())
-					return { ok: false, error: 'No speed test is running' };
+					return { ok: false, error: '当前没有正在运行的测速任务' };
 
 				let result = run_command('kill ' + pid + ' 2>/dev/null');
 				return {
 					ok: result.code == 0,
-					message: 'Stop signal sent'
+					message: '已发送停止信号'
 				};
 			}
 		}
