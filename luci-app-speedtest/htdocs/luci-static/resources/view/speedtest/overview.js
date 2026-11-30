@@ -222,7 +222,7 @@ return view.extend({
 
 			!this.licenseAccepted ? E('div', { 'class': 'alert-message warning', 'style': 'margin-top:1rem' }, [
 				E('strong', {}, _('首次使用需要确认许可协议')),
-				E('p', {}, _('首次测速前，请阅读 Ookla 的许可协议、使用条款及隐私政策，并在开始测速时明确确认。'))
+				E('p', {}, _('首次测速前，请阅读 Ookla 的许可协议、使用条款及隐私政策，点击“同意”即可一次性确认。'))
 			]) : ''
 		]);
 
@@ -427,7 +427,7 @@ return view.extend({
 				ui.hideModal();
 				this.startTest(serverId, true);
 			}.bind(this)
-		}, _('我已阅读并接受'));
+		}, _('同意'));
 
 		ui.showModal(_('Ookla 许可协议确认'), [
 			E('p', {}, _('首次测速前，请阅读以下协议和政策：')),
@@ -436,7 +436,7 @@ return view.extend({
 				E('li', {}, E('a', { 'href': 'https://www.speedtest.net/about/terms', 'target': '_blank', 'rel': 'noopener noreferrer' }, _('使用条款'))),
 				E('li', {}, E('a', { 'href': 'https://www.speedtest.net/about/privacy', 'target': '_blank', 'rel': 'noopener noreferrer' }, _('隐私政策')))
 			]),
-			E('p', {}, _('点击“我已阅读并接受”，即表示你已阅读并同意上述条款及 CLI 隐私、GDPR 相关提示。Ookla 将按照其政策收集网络和测速相关信息。')),
+			E('p', {}, _('点击“同意”即表示你已阅读并接受上述许可协议、使用条款及隐私政策，并同意 CLI 所需的 GDPR 相关提示。Ookla 将按照其政策收集网络和测速相关信息。')),
 			E('div', { 'class': 'right' }, [
 				E('button', {
 					'class': 'cbi-button',
